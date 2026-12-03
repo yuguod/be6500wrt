@@ -71,7 +71,26 @@ jobs:
         run: |
           cp -f feeds.conf.default openwrt/feeds.conf.default
           cd openwrt
-          ./scripts/feeds update -a
+          # 逐个源更新并重试，避免单个源因 GitHub 匿名 clone 限流导致整体失败
+          while read -r line; do
+            # 跳过注释和空行
+            case "$line" in \#*|"") continue;; esac
+            feed_name=$(echo "$line" | awk '{print $2}')
+            echo "=== 更新 feed: $feed_name ==="
+            ok=0
+            for i in 1 2 3 4 5; do
+              if ./scripts/feeds update "$feed_name"; then
+                ok=1
+                break
+              else
+                echo "feed $feed_name 第 $i 次更新失败，$((5-i)) 次后重试..."
+                sleep 15
+              fi
+            done
+            if [ "$ok" -eq 0 ]; then
+              echo "!! feed $feed_name 多次重试仍失败，跳过继续"
+            fi
+          done < feeds.conf.default
           ./scripts/feeds install -a
 
       - name: 应用定制文件 (files/)
