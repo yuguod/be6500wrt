@@ -88,6 +88,10 @@ CONFIG_FEED_packages=y
 CONFIG_FEED_luci=y
 CONFIG_FEED_routing=y
 CONFIG_FEED_telephony=y
+# 作者 GENERAL 配置默认关闭的源（对齐）
+CONFIG_FEED_video=n
+CONFIG_FEED_pon_drivers=n
+CONFIG_FEED_pon_userspace=n
 CONFIG_FEED_passwall=y
 CONFIG_FEED_passwall_packages=y
 CONFIG_FEED_openclash=y
