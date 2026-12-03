@@ -7,8 +7,11 @@
 CONFIG_TARGET_qualcommbe=y
 CONFIG_TARGET_qualcommbe_ipq53xx=y
 CONFIG_TARGET_DEVICE_qualcommbe_ipq53xx_DEVICE_jdcloud_re-cs-06=y
+# 多 profile 必须与 PER_DEVICE_ROOTFS 同时开启，否则 defconfig 会回退到默认设备
+CONFIG_TARGET_MULTI_PROFILE=y
 CONFIG_TARGET_PER_DEVICE_ROOTFS=y
-CONFIG_TARGET_ROOTFS_INITRAMFS=n
+# 生成 initramfs 内存版（用于刷机前安全验证）
+CONFIG_TARGET_ROOTFS_INITRAMFS=y
 
 # ---------- 基础组件 ----------
 CONFIG_PACKAGE_luci-base=y
