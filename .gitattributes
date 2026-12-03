@@ -1,0 +1,11 @@
+# 强制所有文本文件使用 LF 换行，避免 Windows CRLF 导致 Actions/脚本出错
+* text=auto eol=lf
+
+# 明确指定关键文件
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
+*.config text eol=lf
+feeds.conf.default text eol=lf
