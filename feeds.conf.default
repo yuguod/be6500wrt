@@ -1,0 +1,31 @@
+# 官方 ImmortalWrt feeds（必需，勿删）
+src-git packages https://github.com/immortalwrt/packages.git;openwrt-24.10
+src-git luci https://github.com/immortalwrt/luci.git;openwrt-24.10
+src-git routing https://github.com/immortalwrt/routing.git;openwrt-24.10
+src-git telephony https://github.com/immortalwrt/telephony.git;openwrt-24.10
+
+# ---------- 第三方插件源（按需启用） ----------
+
+# passwall 科学上网（含 luci-app-passwall 及依赖，推荐）
+src-git passwall https://github.com/xiaorouji/openwrt-passwall.git;main
+src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git;main
+
+# OpenClash 科学上网（官方源，包名 luci-app-openclash）
+src-git openclash https://github.com/vernesong/OpenClash.git;master
+
+# rtp2httpd（IPTV 组播转 HTTP，仓库自带 openwrt-support 目录）
+src-git rtp2httpd https://github.com/stackia/rtp2httpd.git
+
+# helloworld（含 ssr-plus / luci-app-ssr-plus，经典科学上网全家桶）
+# src-git helloworld https://github.com/fw876/helloworld.git
+
+# homeproxy（sing-box 内核，作者 VIKINGYFY 固件默认使用，推荐与 passwall 二选一）
+# src-git homeproxy https://github.com/immortalwrt/homeproxy.git
+
+# kenzok8 合集源（一次性加入大量插件，如去广告 adguardhome、ddns、zerotier、frp 等）
+# 注意：kenzok8 源较激进，可能与官方 luci 冲突，建议按需启用
+# src-git kenzo https://github.com/kenzok8/openwrt-packages.git
+# src-git small https://github.com/kenzok8/small.git
+
+# 作者自用修改版插件源（含 luci-app-momo 等自用插件）
+# src-git vikingyfy https://github.com/VIKINGYFY/packages.git

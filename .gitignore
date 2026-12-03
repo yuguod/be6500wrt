@@ -1,0 +1,18 @@
+# openwrt 编译产物
+openwrt/
+bin/
+build_dir/
+staging_dir/
+tmp/
+dl/
+*.ipk
+*.bin
+*.itb
+
+# 编译缓存
+.ccache/
+feeds/
+
+# 系统文件
+.DS_Store
+*.log
