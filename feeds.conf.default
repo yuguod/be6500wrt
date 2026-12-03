@@ -17,9 +17,9 @@ src-git pon_userspace https://github.com/pbs05/openwrt-pon-userspace.git
 
 # ---------- 第三方插件源 ----------
 
-# passwall 科学上网
-src-git passwall https://github.com/xiaorouji/openwrt-passwall.git
-src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git
+# passwall 科学上网（暂移除，先用 openclash 跑通；如需启用取消注释）
+# src-git passwall https://github.com/xiaorouji/openwrt-passwall.git
+# src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git
 
 # OpenClash 科学上网（官方源，包名 luci-app-openclash）
 src-git openclash https://github.com/vernesong/OpenClash.git

@@ -47,7 +47,7 @@ CONFIG_PACKAGE_xz-utils=y
 
 # ---------- 应用插件 ----------
 # 科学上网
-CONFIG_PACKAGE_luci-app-passwall=y
+# CONFIG_PACKAGE_luci-app-passwall=y   # 暂移除，先用 openclash 跑通
 CONFIG_PACKAGE_luci-app-openclash=y
 
 # IPTV 组播转 HTTP
@@ -92,7 +92,7 @@ CONFIG_FEED_telephony=y
 CONFIG_FEED_video=n
 CONFIG_FEED_pon_drivers=n
 CONFIG_FEED_pon_userspace=n
-CONFIG_FEED_passwall=y
-CONFIG_FEED_passwall_packages=y
+# CONFIG_FEED_passwall=y
+# CONFIG_FEED_passwall_packages=y
 CONFIG_FEED_openclash=y
 CONFIG_FEED_rtp2httpd=y
