@@ -93,6 +93,17 @@ jobs:
           done < feeds.conf.default
           ./scripts/feeds install -a
 
+      - name: 应用补丁（禁用 sing-box naive outbound）
+        run: |
+          cd openwrt
+          # sing-box 的 naive outbound 默认强制开启(def_bool y)，
+          # 会引入 libcronet(Chromium) -> gn 依赖链，
+          # 而 gn 2026 版本需要 C++23，ubuntu-22.04 的 clang14 不支持，导致编译失败。
+          # 禁用 naive outbound，移除 libcronet/gn 依赖，同时大幅加快编译。
+          sed -i 's/def_bool y/def_bool n/' feeds/packages/net/sing-box/Makefile
+          echo "=== 验证 patch 结果 ==="
+          grep -n 'def_bool\|SING_BOX_BUILD_NAIVE_OUTBOUND' feeds/packages/net/sing-box/Makefile || echo "!! 未找到 sing-box Makefile，需检查 feed 是否更新成功"
+
       - name: 应用定制文件 (files/)
         run: |
           cp -rf files openwrt/files
