@@ -17,12 +17,18 @@ src-git pon_userspace https://github.com/pbs05/openwrt-pon-userspace.git
 
 # ---------- 第三方插件源 ----------
 
-# passwall 科学上网（暂移除，先用 openclash 跑通；如需启用取消注释）
-# src-git passwall https://github.com/xiaorouji/openwrt-passwall.git
-# src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git
+# passwall 科学上网（含 luci-app-passwall 及依赖）
+src-git passwall https://github.com/xiaorouji/openwrt-passwall.git
+src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git
 
 # OpenClash 科学上网（官方源，包名 luci-app-openclash）
 src-git openclash https://github.com/vernesong/OpenClash.git
 
 # rtp2httpd（IPTV 组播转 HTTP，仓库自带 openwrt-support 目录）
 src-git rtp2httpd https://github.com/stackia/rtp2httpd.git
+
+# luci-theme-argon 主题（jerrykuku）
+src-git argon https://github.com/jerrykuku/luci-theme-argon.git
+
+# luci-app-advancedplus 进阶设置（sirpdboy）
+src-git advancedplus https://github.com/sirpdboy/luci-app-advancedplus.git
