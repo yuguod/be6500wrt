@@ -63,8 +63,15 @@ jobs:
 
       - name: 克隆源码
         run: |
-          git clone --depth=1 -b ${{ env.REPO_BRANCH }} ${{ env.REPO_URL }} openwrt
+          # 兼容 dl 缓存恢复后 openwrt 目录已存在的情况：
+          # git clone 要求目标目录不存在或为空，而缓存会先恢复出 openwrt/dl，
+          # 导致目录非空而失败。改用 git init + fetch，可容忍目录已存在且保留 dl 缓存。
+          mkdir -p openwrt
           cd openwrt
+          git init -q
+          git remote add origin ${{ env.REPO_URL }} 2>/dev/null || git remote set-url origin ${{ env.REPO_URL }}
+          git fetch --depth=1 origin ${{ env.REPO_BRANCH }}
+          git checkout -q -B ${{ env.REPO_BRANCH }} FETCH_HEAD
           echo "源码提交：$(git rev-parse HEAD)"
 
       - name: 应用 feeds 配置
