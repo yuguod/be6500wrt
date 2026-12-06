@@ -8,8 +8,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # 每天 20:00 (UTC) 自动编译一次，对应北京时间次日凌晨 04:00
-    - cron: '0 20 * * *'
+    # 每周五 20:00 (UTC) 自动编译一次，对应北京时间周六凌晨 04:00
+    - cron: '0 20 * * 5'
   push:
     branches:
       - main
