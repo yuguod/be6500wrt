@@ -10,8 +10,11 @@ CONFIG_TARGET_DEVICE_qualcommbe_ipq53xx_DEVICE_jdcloud_re-cs-06=y
 # 多 profile 必须与 PER_DEVICE_ROOTFS 同时开启，否则 defconfig 会回退到默认设备
 CONFIG_TARGET_MULTI_PROFILE=y
 CONFIG_TARGET_PER_DEVICE_ROOTFS=y
-# 生成 initramfs 内存版（用于刷机前安全验证）
-CONFIG_TARGET_ROOTFS_INITRAMFS=y
+# 对齐官方：关闭 initramfs 打包进内核。
+# 实测 INITRAMFS=y 会把 rootfs 塞进内核镜像，factory.bin 从 68MB 暴涨到 99MB，
+# 且内核优先用内存 initramfs 而非 eMMC rootfs 分区，导致 overlay/DHCP 异常。
+# 官方 Config/GENERAL.txt 明确为 n。
+CONFIG_TARGET_ROOTFS_INITRAMFS=n
 
 # ---------- 基础组件 ----------
 CONFIG_PACKAGE_luci-base=y
