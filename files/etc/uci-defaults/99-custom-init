@@ -1,46 +1,22 @@
 #!/bin/sh
 # 京东云赵云 BE6500 首次启动初始化脚本
-# 该脚本在固件首次启动时自动执行一次，用于写入 UCI 默认配置
+#
+# 【2026-12-07 修正】对齐官方固件默认值：
+# - 官方构建脚本（WRT-CORE.yml）无任何 sed/uci 定制，纯靠源码默认配置。
+# - 源码 config_generate 默认 hostname='OWRT'，SSID 直接用 hostname 生成，
+#   登录 192.168.10.1 / WiFi OWRT / 密码 12345678。
+# - 之前脚本改 hostname='JDCloud-Be6500' 导致 SSID 变成
+#   'JDCloud-Be6500-jdcloud-2.4G' 混合体；且 wireless.radio0/radio1 的
+#   section 名与赵云 ath12k 三频实际无线不匹配，造成配置半生效。
+#   现删除 hostname 与 wireless 注入，只保留 IP/时区（与官方默认值一致）。
 
-# 1. 设置管理 IP / 主机名 / 时区
+# 1. 管理 IP（与源码默认一致，双重保险）
 uci set network.lan.ipaddr='192.168.10.1'
-uci set system.@system[0].hostname='JDCloud-Be6500'
+
+# 2. 时区
 uci set system.@system[0].timezone='CST-8'
 uci set system.@system[0].zonename='Asia/Shanghai'
 
-# 2. 关闭 IPv6（如不需要可注释掉）
-uci set dhcp.lan.dhcpv6='disabled'
-uci set dhcp.lan.ra='disabled'
-
-# 3. WiFi 默认配置（2.4G + 5G）
-#    注意：赵云为 WiFi7 三频方案，实际频段名以 target 的 DTS 为准，
-#    这里给出常见 radio0/radio1 示例，编译后需按实际 wlan 设备名微调
-uci set wireless.radio0.country='CN'
-uci set wireless.radio0.channel='auto'
-uci set wireless.radio0.htmode='HE40'
-uci set wireless.default_radio0.ssid='JDCloud-2G'
-uci set wireless.default_radio0.encryption='psk2'
-uci set wireless.default_radio0.key='12345678'
-
-uci set wireless.radio1.country='CN'
-uci set wireless.radio1.channel='auto'
-uci set wireless.radio1.htmode='HE160'
-uci set wireless.default_radio1.ssid='JDCloud-5G'
-uci set wireless.default_radio1.encryption='psk2'
-uci set wireless.default_radio1.key='12345678'
-
-# 4. 防火墙：开启 wan 口入站 22 端口（如需远程 SSH 可保留，否则注释）
-# uci add firewall rule
-# uci set firewall.@rule[-1].name='Allow-SSH-WAN'
-# uci set firewall.@rule[-1].src='wan'
-# uci set firewall.@rule[-1].proto='tcp'
-# uci set firewall.@rule[-1].dest_port='22'
-# uci set firewall.@rule[-1].target='ACCEPT'
-
-# 5. 提交配置
 uci commit
-
-# 6. 删除本脚本自身，保证只在首次启动执行
 rm -f /etc/uci-defaults/99-custom-init
-
 exit 0
