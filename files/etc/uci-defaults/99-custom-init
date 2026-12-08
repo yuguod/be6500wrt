@@ -1,22 +1,23 @@
 #!/bin/sh
-# 京东云赵云 BE6500 首次启动初始化脚本
-#
-# 【2026-12-07 修正】对齐官方固件默认值：
-# - 官方构建脚本（WRT-CORE.yml）无任何 sed/uci 定制，纯靠源码默认配置。
-# - 源码 config_generate 默认 hostname='OWRT'，SSID 直接用 hostname 生成，
-#   登录 192.168.10.1 / WiFi OWRT / 密码 12345678。
-# - 之前脚本改 hostname='JDCloud-Be6500' 导致 SSID 变成
-#   'JDCloud-Be6500-jdcloud-2.4G' 混合体；且 wireless.radio0/radio1 的
-#   section 名与赵云 ath12k 三频实际无线不匹配，造成配置半生效。
-#   现删除 hostname 与 wireless 注入，只保留 IP/时区（与官方默认值一致）。
+# BE6500 首次启动初始化（注意：本文件必须保持 LF 换行）
+# 历史故障：该文件曾被推送时丢失换行，变成
+#   uci set network.lan.ipaddr='192.168.10.1'# 2. 时区
+# 导致 IP 被写成非法值 "192.168.10.1#"，br-lan 无有效地址，
+# 表现就是「WiFi 能连、DHCP 拿不到 IP、静态也不通」。
+# 因此这里每行独立书写，并在最后回读校验。
 
-# 1. 管理 IP（与源码默认一致，双重保险）
 uci set network.lan.ipaddr='192.168.10.1'
+uci commit network
 
-# 2. 时区
 uci set system.@system[0].timezone='CST-8'
 uci set system.@system[0].zonename='Asia/Shanghai'
+uci commit system
 
-uci commit
+# 回读校验：若 IP 异常则退回源码默认值，保证一定能进后台
+if [ "$(uci -q get network.lan.ipaddr)" != "192.168.10.1" ]; then
+	uci set network.lan.ipaddr='192.168.1.1'
+	uci commit network
+fi
+
 rm -f /etc/uci-defaults/99-custom-init
 exit 0
