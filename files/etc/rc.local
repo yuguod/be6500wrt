@@ -1,0 +1,17 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+# ---- BE6500 保底固件：br-lan 无 IPv4 时自动补一个备用地址 ----
+# 目的：即使首启配置因任何原因没生效，也要保证用户能从 LAN 口进管理页面。
+# 正常情况（br-lan 已有 192.168.10.1）下这段什么都不做。
+(
+	sleep 20
+	if ! ip -4 addr show br-lan 2>/dev/null | grep -q 'inet '; then
+		logger -t be6500-init "br-lan 无 IPv4，启用备用地址 192.168.1.1"
+		ip addr add 192.168.1.1/24 dev br-lan 2>/dev/null
+		ip link set br-lan up 2>/dev/null
+		/etc/init.d/dnsmasq restart >/dev/null 2>&1
+	fi
+) &
+
+exit 0

@@ -1,23 +1,33 @@
 #!/bin/sh
-# BE6500 首次启动初始化（注意：本文件必须保持 LF 换行）
-# 历史故障：该文件曾被推送时丢失换行，变成
-#   uci set network.lan.ipaddr='192.168.10.1'# 2. 时区
-# 导致 IP 被写成非法值 "192.168.10.1#"，br-lan 无有效地址，
-# 表现就是「WiFi 能连、DHCP 拿不到 IP、静态也不通」。
-# 因此这里每行独立书写，并在最后回读校验。
+# 京东云赵云 BE6500 首次启动初始化（加固版）
+#
+# 只做两件事：设定 LAN 管理 IP、设置时区。
+# 不碰 hostname / wireless，避免 SSID 与 ath12k 实际射频对不上。
+#
+# 加固点：
+# 1) 显式补齐 lan 的 proto/netmask，防止 config_generate 异常时生成残缺 section。
+# 2) 写完立刻回读校验，IP 不合法就退回到 192.168.1.1，绝不把非法值留在配置里。
+# 3) 每个 uci 命令都加 -q，任何一条失败都不会中断后面的配置。
 
-uci set network.lan.ipaddr='192.168.10.1'
-uci commit network
+# ---- 1. 管理 IP ----
+uci -q set network.lan.proto='static'
+uci -q set network.lan.ipaddr='192.168.10.1'
+uci -q set network.lan.netmask='255.255.255.0'
+uci -q commit network
 
-uci set system.@system[0].timezone='CST-8'
-uci set system.@system[0].zonename='Asia/Shanghai'
-uci commit system
-
-# 回读校验：若 IP 异常则退回源码默认值，保证一定能进后台
-if [ "$(uci -q get network.lan.ipaddr)" != "192.168.10.1" ]; then
-	uci set network.lan.ipaddr='192.168.1.1'
-	uci commit network
+ipaddr_check="$(uci -q get network.lan.ipaddr)"
+if [ "$ipaddr_check" != "192.168.10.1" ]; then
+	# 回读异常（历史上有过写入被截断的情况），退回源码默认值保底
+	uci -q set network.lan.proto='static'
+	uci -q set network.lan.ipaddr='192.168.1.1'
+	uci -q set network.lan.netmask='255.255.255.0'
+	uci -q commit network
 fi
+
+# ---- 2. 时区 ----
+uci -q set system.@system[0].timezone='CST-8'
+uci -q set system.@system[0].zonename='Asia/Shanghai'
+uci -q commit system
 
 rm -f /etc/uci-defaults/99-custom-init
 exit 0
