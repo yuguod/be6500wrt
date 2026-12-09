@@ -28,11 +28,23 @@ echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-i18n-base-zh-cn=y" >> ./.config
 make defconfig
 
+# defconfig 会因 zh_Hans 把所有 zh-cn 语言包拉回，包括与 OpenClash 冲突的 argon-config。
+# 这里在 defconfig 之后显式写成 =n（不能用注释：oldconfig 对“未设置”符号会取 Kconfig 默认值，
+# 反而被 zh_Hans 重新拉回），确保主程序与语言包都不进固件。
+sed -i 's/^CONFIG_PACKAGE_luci-app-argon-config=y/CONFIG_PACKAGE_luci-app-argon-config=n/' .config
+sed -i 's/^CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=y/CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=n/' .config
+
 echo "=== 中文语言包配置检查 ==="
 if grep -E "CONFIG_LUCI_LANG_zh_Hans|CONFIG_PACKAGE_luci-i18n-.*-zh-cn" .config; then
 	echo "=== 中文语言包已写入 .config ==="
 else
 	echo "!! 警告：.config 中未找到中文语言配置"
 fi
+
+echo "=== Argon config 关闭状态 ==="
+grep -i "argon-config" .config || echo "(argon-config 已完全关闭)"
+
+echo "=== Docker 配置检查 ==="
+grep -E "CONFIG_PACKAGE_luci-app-dockerman|CONFIG_PACKAGE_dockerd|CONFIG_PACKAGE_docker=|CONFIG_PACKAGE_compose|CONFIG_PACKAGE_containerd" .config || echo "!! 警告：未找到 Docker 相关配置"
 
 echo "=== diy.sh 执行完成 ==="
