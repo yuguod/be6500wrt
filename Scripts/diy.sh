@@ -69,11 +69,11 @@ grep -E "CONFIG_PACKAGE_luci-app-dockerman|CONFIG_PACKAGE_dockerd|CONFIG_PACKAGE
 
 # ============================================================
 # Docker 提升为一级菜单（2026-12-10 起）
-# 目标：LuCI 顶部一级菜单出现 "DOCKER"，不再藏在"服务"下面。
+# 目标：LuCI 顶部一级菜单出现 "Docker"，不再藏在"服务"下面。
 # 说明：
 #  - 官方 openwrt-24.10 的 controller 一级项路径是 {"admin","docker"}，
 #    但显示名是 "Docker"；旧版/第三方源可能是 {"admin","services","dockerman"}。
-#  - 本补丁兼容两种情况：先统一路径到一级，再把显示名强制为纯字符串 "DOCKER"
+#  - 本补丁兼容两种情况：先统一路径到一级，再把显示名强制为纯字符串 "Docker"
 #    （不用 _() 包裹，避免中文语言包把它翻译掉）。
 #  - diy.sh 在 feeds install 之后执行，controller 源码已就位；此处直接改源码，
 #    编译进固件后即生效。minimal 模式若该包不存在则跳过，不报错。
@@ -89,8 +89,8 @@ done
 if [ -n "$DOCKER_CTRL" ]; then
   # 1) 路径归一化：services 下的 dockerman 提到一级（含全部子项路径一起改）
   sed -i 's/{"admin", "services", "dockerman"/{"admin", "docker"/g' "$DOCKER_CTRL"
-  # 2) 显示名强制为 DOCKER：兼容 _("Docker") / _("Docker Container") 等写法
-  sed -i 's/_("Docker[^"]*")/"DOCKER"/g' "$DOCKER_CTRL"
+  # 2) 显示名强制为 Docker：兼容 _("Docker") / _("Docker Container") 等写法
+  sed -i 's/_("Docker[^"]*")/"Docker"/g' "$DOCKER_CTRL"
   echo "=== Docker 一级菜单补丁已应用 -> $DOCKER_CTRL ==="
   grep -n 'entry({"admin", "docker"}' "$DOCKER_CTRL" | head -3 || echo "!! 警告：未命中一级菜单 entry，需检查 controller 结构"
 else

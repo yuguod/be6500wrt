@@ -193,7 +193,7 @@ jobs:
 
             **界面**
             - Argon 主题（已移除 Argon config，避免与中文语言包冲突）
-            - Docker 提升为**一级菜单 DOCKER**（总览/容器/镜像/网络/存储卷/事件）
+            - Docker 提升为**一级菜单 Docker**（总览/容器/镜像/网络/存储卷/事件）
 
             **Docker**
             - 集成 dockerman + dockerd + docker CLI + compose + containerd
