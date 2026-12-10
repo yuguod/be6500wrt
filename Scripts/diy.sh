@@ -7,6 +7,26 @@ set -e
 
 echo "=== diy.sh 开始执行 ==="
 
+# ============================================================
+# 编译标识（2026-12-10 起）：后台版本号显示编译日期，固件文件名带编译时间
+# workflow 已设 TZ=Asia/Shanghai，date 取北京时间。
+#
+# 1) 后台版本号：把 VERSION_NUMBER 默认回退值 SNAPSHOT 改为 SNAPSHOT-YYYYMMDD。
+#    影响 /etc/openwrt_release 的 DISTRIB_RELEASE 与 DISTRIB_DESCRIPTION，
+#    以及 /etc/banner，LuCI 后台"系统状态"里显示的固件版本随之带日期。
+#    保留 $(if ...) 结构，若 .config 显式设了 CONFIG_VERSION_NUMBER 则以它为准。
+# 2) 固件文件名：用 IMG_PREFIX_EXTRA 注入 YYYYMMDD-HHMM，
+#    例：immortalwrt-20261210-1245-qualcommbe-ipq53xx-jdcloud_re-cs-06-squashfs-factory.bin
+# ============================================================
+BUILD_DATE=$(date +%Y%m%d)
+BUILD_STAMP=$(date +%Y%m%d-%H%M)
+sed -i "s|VERSION_NUMBER:=.*SNAPSHOT)|VERSION_NUMBER:=\$(if \$(VERSION_NUMBER),\$(VERSION_NUMBER),SNAPSHOT-${BUILD_DATE})|" include/version.mk
+sed -i "s|^IMG_PREFIX_EXTRA:=.*|IMG_PREFIX_EXTRA:=${BUILD_STAMP}-|" include/image.mk
+
+echo "=== 编译标识：后台版本 SNAPSHOT-${BUILD_DATE} / 文件名前缀 ${BUILD_STAMP} ==="
+grep -n "VERSION_NUMBER:=" include/version.mk || echo "!! 警告：版本号注入未命中"
+grep -n "IMG_PREFIX_EXTRA:=" include/image.mk || echo "!! 警告：文件名前缀注入未命中"
+
 # 示例：如需修改默认 IP（与 files/etc/config/network 冲突时，二选一）
 # 注意：默认 IP 已在 files/etc/uci-defaults/99-custom-init 中设置，
 #       如需在此用 sed 直接改 target 默认值，可取消注释：
