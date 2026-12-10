@@ -67,4 +67,34 @@ grep -i "argon-config" .config || echo "(argon-config 已完全关闭)"
 echo "=== Docker 配置检查 ==="
 grep -E "CONFIG_PACKAGE_luci-app-dockerman|CONFIG_PACKAGE_dockerd|CONFIG_PACKAGE_docker=|CONFIG_PACKAGE_compose|CONFIG_PACKAGE_containerd" .config || echo "!! 警告：未找到 Docker 相关配置"
 
+# ============================================================
+# Docker 提升为一级菜单（2026-12-10 起）
+# 目标：LuCI 顶部一级菜单出现 "DOCKER"，不再藏在"服务"下面。
+# 说明：
+#  - 官方 openwrt-24.10 的 controller 一级项路径是 {"admin","docker"}，
+#    但显示名是 "Docker"；旧版/第三方源可能是 {"admin","services","dockerman"}。
+#  - 本补丁兼容两种情况：先统一路径到一级，再把显示名强制为纯字符串 "DOCKER"
+#    （不用 _() 包裹，避免中文语言包把它翻译掉）。
+#  - diy.sh 在 feeds install 之后执行，controller 源码已就位；此处直接改源码，
+#    编译进固件后即生效。minimal 模式若该包不存在则跳过，不报错。
+# 路径候选：24.10 用 luasrc/，新版 LuCI 用 lua/luci/，两个都试。
+# ============================================================
+DOCKER_CTRL=""
+for p in \
+  "feeds/luci/applications/luci-app-dockerman/luasrc/controller/dockerman.lua" \
+  "feeds/luci/applications/luci-app-dockerman/lua/luci/controller/dockerman.lua"; do
+  if [ -f "$p" ]; then DOCKER_CTRL="$p"; break; fi
+done
+
+if [ -n "$DOCKER_CTRL" ]; then
+  # 1) 路径归一化：services 下的 dockerman 提到一级（含全部子项路径一起改）
+  sed -i 's/{"admin", "services", "dockerman"/{"admin", "docker"/g' "$DOCKER_CTRL"
+  # 2) 显示名强制为 DOCKER：兼容 _("Docker") / _("Docker Container") 等写法
+  sed -i 's/_("Docker[^"]*")/"DOCKER"/g' "$DOCKER_CTRL"
+  echo "=== Docker 一级菜单补丁已应用 -> $DOCKER_CTRL ==="
+  grep -n 'entry({"admin", "docker"}' "$DOCKER_CTRL" | head -3 || echo "!! 警告：未命中一级菜单 entry，需检查 controller 结构"
+else
+  echo "=== 未找到 dockerman controller（可能 minimal 模式无此包），跳过一级菜单补丁 ==="
+fi
+
 echo "=== diy.sh 执行完成 ==="
