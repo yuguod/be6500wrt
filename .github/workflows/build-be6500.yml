@@ -3,6 +3,13 @@ name: Build BE6500 Firmware
 on:
   workflow_dispatch:
     inputs:
+      build_mode:
+        description: '编译模式：full=带插件版 / minimal=官方纯净版(验证用)'
+        type: choice
+        default: full
+        options:
+          - full
+          - minimal
       ssh_debug:
         description: '开启 SSH 调试（tmate）'
         type: boolean
@@ -23,7 +30,9 @@ on:
 env:
   REPO_URL: https://github.com/VIKINGYFY/immortalwrt.git
   REPO_BRANCH: owrt
-  CONFIG_FILE: IPQ53XX-BE6500.txt
+  # 根据手动触发的 build_mode 选择配置；scheduled/push 触发时 inputs 为空，默认 full
+  CONFIG_FILE: ${{ inputs.build_mode == 'minimal' && 'IPQ53XX-BE6500-MINIMAL.txt' || 'IPQ53XX-BE6500.txt' }}
+  BUILD_MODE: ${{ inputs.build_mode || 'full' }}
   TZ: Asia/Shanghai
 
 jobs:
@@ -76,7 +85,12 @@ jobs:
 
       - name: 应用 feeds 配置
         run: |
-          cp -f feeds.conf.default openwrt/feeds.conf.default
+          # minimal 模式：不覆盖，直接用源码自带 feeds.conf.default（对齐官方）
+          if [ "${{ env.BUILD_MODE }}" != "minimal" ]; then
+            cp -f feeds.conf.default openwrt/feeds.conf.default
+          else
+            echo "=== minimal 模式：使用源码默认 feeds ==="
+          fi
           cd openwrt
           # 逐个源更新并重试，避免单个源因 GitHub 匿名 clone 限流导致整体失败
           while read -r line; do
@@ -101,6 +115,7 @@ jobs:
           ./scripts/feeds install -a
 
       - name: 应用补丁（禁用 sing-box naive outbound）
+        if: ${{ env.BUILD_MODE != 'minimal' }}
         run: |
           cd openwrt
           # sing-box 的 naive outbound 默认强制开启(def_bool y)，
@@ -112,8 +127,10 @@ jobs:
           grep -n 'def_bool\|SING_BOX_BUILD_NAIVE_OUTBOUND' feeds/packages/net/sing-box/Makefile || echo "!! 未找到 sing-box Makefile，需检查 feed 是否更新成功"
 
       - name: 应用定制文件 (files/)
+        if: ${{ env.BUILD_MODE != 'minimal' }}
         run: |
           cp -rf files openwrt/files
+          echo "=== full 模式：已注入 files 定制 ==="
 
       - name: 写入种子配置并生成 .config
         run: |
@@ -150,20 +167,43 @@ jobs:
       - name: 上传 Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BE6500-firmware-${{ github.run_number }}
+          name: BE6500-firmware-${{ env.BUILD_MODE }}-${{ github.run_number }}
           path: artifacts/*
           retention-days: 30
 
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.run_number }}
-          name: BE6500 固件 v${{ github.run_number }} (${{ env.TZ }})
+          tag_name: ${{ env.BUILD_MODE == 'minimal' && format('minimal-v{0}', github.run_number) || format('v{0}', github.run_number) }}
+          name: ${{ env.BUILD_MODE == 'minimal' && format('BE6500 纯净验证版 minimal-v{0}', github.run_number) || format('BE6500 固件 v{0}', github.run_number) }}
           files: artifacts/*
           body: |
             ## 京东云赵云 BE6500 固件
+            - 模式: ${{ env.BUILD_MODE }} (${{ env.BUILD_MODE == 'minimal' && '官方对齐纯净版，无第三方插件/无files定制' || '带插件完整版' }})
+            - 配置: ${{ env.CONFIG_FILE }}
             - 源码: ${{ env.REPO_URL }} (分支 ${{ env.REPO_BRANCH }})
             - 目标: qualcommbe / ipq53xx / jdcloud_re-cs-06
             - 构建号: ${{ github.run_number }}
+
+            ### 固件主要特性
+            **基础**
+            - 基于 ImmortalWrt（VIKINGYFY owrt 分支），内核 6.x，Qualcomm IPQ53xx / Wi-Fi 7
+            - 默认管理地址 **192.168.10.1**，LAN 静态 IP + DHCP 正常，有线/无线均可获取 IP
+            - 简体中文界面（Luci zh_Hans 语言包齐全）
+
+            **界面**
+            - Argon 主题（已移除 Argon config，避免与中文语言包冲突）
+            - Docker 提升为**一级菜单 DOCKER**（总览/容器/镜像/网络/存储卷/事件）
+
+            **Docker**
+            - 集成 dockerman + dockerd + docker CLI + compose + containerd
+            - 数据目录 `/opt/docker` 挂在独立 ext4 分区（约 112GB，找回原厂未分配空间），
+              避免 overlay-on-overlay 导致的 whiteout `operation not permitted` 报错
+            - 开机自动挂载（fstab），数据不丢
+
+            **定制与稳定性**
+            - 后台版本号带编译日期（SNAPSHOT-YYYYMMDD），固件文件名带编译时间（YYYYMMDD-HHMM）
+            - factory 分区校准数据正确，MAC 地址正常、非随机
+            - 内置 sgdisk/mkfs.ext4/partprobe 等分区工具，附 `extend-docker` 脚本可复用
           draft: false
           prerelease: false
