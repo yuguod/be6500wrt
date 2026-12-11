@@ -68,33 +68,47 @@ echo "=== Docker 配置检查 ==="
 grep -E "CONFIG_PACKAGE_luci-app-dockerman|CONFIG_PACKAGE_dockerd|CONFIG_PACKAGE_docker=|CONFIG_PACKAGE_compose|CONFIG_PACKAGE_containerd" .config || echo "!! 警告：未找到 Docker 相关配置"
 
 # ============================================================
-# Docker 提升为一级菜单（2026-12-10 起）
+# Docker 提升为一级菜单（2026-12-10 起，2026-12-11 修正）
 # 目标：LuCI 顶部一级菜单出现 "Docker"，不再藏在"服务"下面。
-# 说明：
-#  - 官方 openwrt-24.10 的 controller 一级项路径是 {"admin","docker"}，
-#    但显示名是 "Docker"；旧版/第三方源可能是 {"admin","services","dockerman"}。
-#  - 本补丁兼容两种情况：先统一路径到一级，再把显示名强制为纯字符串 "Docker"
-#    （不用 _() 包裹，避免中文语言包把它翻译掉）。
-#  - diy.sh 在 feeds install 之后执行，controller 源码已就位；此处直接改源码，
-#    编译进固件后即生效。minimal 模式若该包不存在则跳过，不报错。
-# 路径候选：24.10 用 luasrc/，新版 LuCI 用 lua/luci/，两个都试。
+#
+# 关键：新版 ImmortalWrt LuCI（master / 25.12+）的 dockerman 已不是 Lua controller，
+#   而是 JSON 菜单定义 + ucode：
+#   - 菜单: root/usr/share/luci/menu.d/luci-app-dockerman.json
+#     一级项 key = "admin/services/dockerman"，title = "Dockerman JS"（界面显示的 dockermanJS）
+#   - controller: ucode/controller/docker.uc（HTTP streaming，与菜单路径无关）
+#   所以必须改 JSON 才能提一级 + 改显示名；旧 Lua controller 补丁对这版无效。
+#
+# 本补丁按优先级处理，命中即停：
+#   A) 新版 JSON menu.d —— 改 key 前缀 + title（当前主用，run37 日志证明生效路径）
+#   B) 旧版 Lua controller —— 保留兼容，防止 feed 回退到 openwrt-24.10
+# minimal 模式无该包则全部跳过，不报错。
 # ============================================================
-DOCKER_CTRL=""
-for p in \
-  "feeds/luci/applications/luci-app-dockerman/luasrc/controller/dockerman.lua" \
-  "feeds/luci/applications/luci-app-dockerman/lua/luci/controller/dockerman.lua"; do
-  if [ -f "$p" ]; then DOCKER_CTRL="$p"; break; fi
-done
+DOCKER_MENU="feeds/luci/applications/luci-app-dockerman/root/usr/share/luci/menu.d/luci-app-dockerman.json"
 
-if [ -n "$DOCKER_CTRL" ]; then
-  # 1) 路径归一化：services 下的 dockerman 提到一级（含全部子项路径一起改）
-  sed -i 's/{"admin", "services", "dockerman"/{"admin", "docker"/g' "$DOCKER_CTRL"
-  # 2) 显示名强制为 Docker：兼容 _("Docker") / _("Docker Container") 等写法
-  sed -i 's/_("Docker[^"]*")/"Docker"/g' "$DOCKER_CTRL"
-  echo "=== Docker 一级菜单补丁已应用 -> $DOCKER_CTRL ==="
-  grep -n 'entry({"admin", "docker"}' "$DOCKER_CTRL" | head -3 || echo "!! 警告：未命中一级菜单 entry，需检查 controller 结构"
+if [ -f "$DOCKER_MENU" ]; then
+  # A) 新版：34 处 admin/services/dockerman（含所有子项/action path）统一提到 admin/docker
+  sed -i 's#admin/services/dockerman#admin/docker#g' "$DOCKER_MENU"
+  # 显示名 Dockerman JS / Docker 等统一为 Docker（纯字符串，避免语言包翻译）
+  sed -i 's#"title": "Dockerman[^"]*"#"title": "Docker"#g' "$DOCKER_MENU"
+  echo "=== Docker 一级菜单补丁已应用(JSON menu.d) -> $DOCKER_MENU ==="
+  grep -n '"admin/docker"' "$DOCKER_MENU" | head -3 || echo "!! 警告：未命中一级菜单 key，需检查 JSON 结构"
+  grep -n '"title": "Docker"' "$DOCKER_MENU" | head -3 || echo "!! 警告：未命中 title"
 else
-  echo "=== 未找到 dockerman controller（可能 minimal 模式无此包），跳过一级菜单补丁 ==="
+  # B) 旧版兼容：Lua controller
+  DOCKER_CTRL=""
+  for p in \
+    "feeds/luci/applications/luci-app-dockerman/luasrc/controller/dockerman.lua" \
+    "feeds/luci/applications/luci-app-dockerman/lua/luci/controller/dockerman.lua"; do
+    if [ -f "$p" ]; then DOCKER_CTRL="$p"; break; fi
+  done
+  if [ -n "$DOCKER_CTRL" ]; then
+    sed -i 's/{"admin", "services", "dockerman"/{"admin", "docker"/g' "$DOCKER_CTRL"
+    sed -i 's/_("Docker[^"]*")/"Docker"/g' "$DOCKER_CTRL"
+    echo "=== Docker 一级菜单补丁已应用(Lua controller) -> $DOCKER_CTRL ==="
+    grep -n 'entry({"admin", "docker"}' "$DOCKER_CTRL" | head -3 || echo "!! 警告：未命中一级菜单 entry，需检查 controller 结构"
+  else
+    echo "=== 未找到 dockerman 菜单定义（JSON/Lua 均无，可能 minimal 模式无此包），跳过一级菜单补丁 ==="
+  fi
 fi
 
 echo "=== diy.sh 执行完成 ==="
