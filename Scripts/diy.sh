@@ -90,9 +90,15 @@ if [ -f "$DOCKER_MENU" ]; then
   sed -i 's#admin/services/dockerman#admin/docker#g' "$DOCKER_MENU"
   # 显示名 Dockerman JS / Docker 等统一为 Docker（纯字符串，避免语言包翻译）
   sed -i 's#"title": "Dockerman[^"]*"#"title": "Docker"#g' "$DOCKER_MENU"
+  # 顶层 order 修正（2026-12-24）：原 JSON 里是字符串 "60"，而 dispatcher.uc 的
+  # schema 是 order:'int'，type("60")!='int' 会被丢弃 → 前端 ui.menu.getChildren
+  # 回退默认 1000，正好排在"退出"(999) 后面（实测现象：退出在 Docker 前面）。
+  # 改成数值 70：在"网络"(60) 之后、"退出"(99999) 之前，成为一级菜单最后一个业务项。
+  sed -i 's#"order": "60"#"order": 70#' "$DOCKER_MENU"
   echo "=== Docker 一级菜单补丁已应用(JSON menu.d) -> $DOCKER_MENU ==="
   grep -n '"admin/docker"' "$DOCKER_MENU" | head -3 || echo "!! 警告：未命中一级菜单 key，需检查 JSON 结构"
   grep -n '"title": "Docker"' "$DOCKER_MENU" | head -3 || echo "!! 警告：未命中 title"
+  grep -n '"order": 70' "$DOCKER_MENU" | head -2 || echo "!! 警告：未命中 order 数值修正"
 else
   # B) 旧版兼容：Lua controller
   DOCKER_CTRL=""
@@ -109,6 +115,44 @@ else
   else
     echo "=== 未找到 dockerman 菜单定义（JSON/Lua 均无，可能 minimal 模式无此包），跳过一级菜单补丁 ==="
   fi
+fi
+
+# ============================================================
+# "退出" 固定为一级菜单最后一项（2026-12-24 起）
+# 前端 ui.menu.getChildren 按 order 升序排序，未设 order 的节点回退默认 1000；
+# luci-base 默认给 admin/logout 的 order=999，因此任何没写 order 的顶层菜单
+# 都会排到"退出"后面。这里把"退出"的 order 提到 99999，保证以后新增任何
+# 一级菜单（order ≤ 99998 即可）都不会排到退出后面。
+# ============================================================
+LUCI_BASE_MENU="feeds/luci/modules/luci-base/root/usr/share/luci/menu.d/luci-base.json"
+if [ -f "$LUCI_BASE_MENU" ]; then
+  sed -i 's#"order": 999,#"order": 99999,#' "$LUCI_BASE_MENU"
+  echo "=== 退出菜单 order 已提升为 99999（固定最后）==="
+  grep -n '"order": 99999' "$LUCI_BASE_MENU" | head -2 || echo "!! 警告：未命中 logout order，需检查 luci-base menu.d 结构"
+else
+  echo "=== 未找到 luci-base menu.d，跳过退出 order 调整 ==="
+fi
+
+# ============================================================
+# shadowsocks-rust 编译修复（2026-12-24，对应 Run #41 失败）
+# 上游 immortalwrt/packages 于 2026-12-23 "Merge Official Source" 后，
+# net/shadowsocks-rust 的 Makefile 改为 cargo-vendor-github：
+#   从 OpenWrt 镜像下载 shadowsocks-rust-1.24.0-vendor.tar.zst 并校验 PKG_HASH。
+# 但各镜像目前全部缺该文件（sources.openwrt.org / immortalwrt 均 404/403），
+# download.pl 回退本地 cargo vendor 生成，生成结果哈希与上游 PKG_HASH 不一致：
+#   expected 27ab5b2afac5...  got 542396b6facd...
+# 导致 package/feeds/packages/shadowsocks-rust/compile 失败。
+# 处理：把 PKG_HASH 设为 skip（download.pl / gen-cargo-vendor-tarball.sh 均支持
+# skip），允许使用本地生成的 vendor 包继续编译。上游镜像补齐该文件后本段可移除。
+# ============================================================
+SS_RUST_MK="feeds/packages/net/shadowsocks-rust/Makefile"
+if [ -f "$SS_RUST_MK" ] && grep -q 'cargo-vendor' "$SS_RUST_MK"; then
+  sed -i 's|^PKG_HASH:=.*|PKG_HASH:=skip|' "$SS_RUST_MK"
+  echo "=== shadowsocks-rust PKG_HASH 已设为 skip（镜像缺 vendor 包兜底）==="
+  grep -nE '^PKG_(SOURCE|SOURCE_PROTO|HASH):=' "$SS_RUST_MK" | head -6
+  grep -q '^PKG_HASH:=skip' "$SS_RUST_MK" || echo "!! 警告：PKG_HASH 未改为 skip，需检查 Makefile 结构"
+else
+  echo "=== 未命中 shadowsocks-rust cargo-vendor Makefile（结构可能已变），跳过 ==="
 fi
 
 echo "=== diy.sh 执行完成 ==="
